@@ -1,0 +1,23 @@
+{
+  "name": "remember11-directors-cut",
+  "version": "1.0.0",
+  "description": "Remember11 防剧透攻略 · 导演剪辑版",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "build": "node build.mjs",
+    "package:win": "node build.mjs && powershell.exe -NoProfile -File windows/package.ps1",
+    "test": "node tests/reader.cjs"
+  },
+  "dependencies": {
+    "lucide-vue-next": "0.562.0",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.1",
+    "playwright": "1.62.1",
+    "vite": "7.3.8",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Remember11 · 导演剪辑版攻略</title>
+    <style>
+      body {
+        margin: 0;
+        background: radial-gradient(ellipse at top, #2c526e, #0c2035 79%) fixed;
+      }
+      #reader {
+        max-width: 780px;
+        margin: clamp(20px, 5vh, 60px) auto;
+        box-shadow: 0 20px 70px #010b1c70;
+        border-radius: 18px;
+        overflow: hidden;
+      }
+      @media (max-width: 805px) {
+        #reader {
+          margin: 0 auto;
+          border-radius: 0;
+        }
+        .r11 {
+          min-height: 100dvh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="reader"></main>
+    <script type="module">
+      import { createApp } from 'vue'
+      import DirectorCut from './DirectorCut.vue'
+      const scheme = matchMedia('(prefers-color-scheme: dark)')
+      function theme() {
+        document.documentElement.dataset.theme = scheme.matches ? 'dark' : 'light'
+      }
+      theme()
+      scheme.addEventListener('change', theme)
+      createApp(DirectorCut).mount('#reader')
+    </script>
+  </body>
+</html>

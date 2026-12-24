@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.cache/
+.test-artifacts/
+*.user
+*.zip
+*.nupkg
+*.exe
+*.dll
+*.pdb
+*.log
+*.local
+*.id
+WebView2/
+.DS_Store
+Thumbs.db
