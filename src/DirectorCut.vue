@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BookOpen, ChevronLeft, ChevronRight, EyeOff, LockKeyhole, NotebookPen, Undo2, X } from 'lucide-vue-next'
 import { days, finale, pad, retryFrom } from './route'
 import { advancePhase, previous, restorePhase, routeDiaryKey, tabFor, tabs, type Phase } from './progress'
+import { useSave } from './useSave'
 import DayJournal from './DayJournal.vue'
 import StoryReader from './StoryReader.vue'
 import Recovery from './Recovery.vue'
@@ -29,25 +30,17 @@ const diary = ref<Record<string, string>>({})
 const checked = ref<string[]>([])
 const cleared = computed(() => phase.value !== 'first')
 const confirming = ref<'first' | 'satoru' | 'questions' | 'undo'>()
-const storageOK = ref(true)
 const key = 'remember11:standalone:v1'
+const { saved, save, warning, canImport, importLegacy } = useSave(key)
+const storageOK = computed(() => !warning.value)
 
-try {
-  const saved = JSON.parse(localStorage.getItem(key) || '{}')
-  if (typeof saved.memo === 'string') memo.value = saved.memo
-  if (typeof saved.draft === 'string') draft.value = saved.draft
-  if (typeof saved.conclusion === 'string') conclusion.value = saved.conclusion
-  if (saved.diary && typeof saved.diary === 'object') {
-    diary.value = Object.fromEntries(
-      Object.entries(saved.diary).filter((item): item is [string, string] => typeof item[1] === 'string'),
-    )
-  }
-  if (Array.isArray(saved.checked)) checked.value = saved.checked.filter((id: unknown) => typeof id === 'string')
-  phase.value = restorePhase(saved.phase, checked.value)
-  if (Number.isInteger(saved.day) && days[saved.day] && (cleared.value || saved.day < 7)) day.value = saved.day
-} catch {
-  storageOK.value = false
-}
+memo.value = saved.memo ?? ''
+draft.value = saved.draft ?? ''
+conclusion.value = saved.conclusion ?? ''
+diary.value = saved.diary ?? {}
+checked.value = saved.checked ?? []
+phase.value = restorePhase(saved.phase, checked.value)
+if (Number.isInteger(saved.day) && days[saved.day] && (cleared.value || saved.day < 7)) day.value = saved.day
 watch(
   checked,
   (marks) => {
@@ -62,23 +55,15 @@ watch(
 watch(
   [day, memo, checked, phase, draft, conclusion, diary],
   () => {
-    try {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          day: day.value,
-          memo: memo.value,
-          checked: checked.value,
-          phase: phase.value,
-          draft: draft.value,
-          conclusion: conclusion.value,
-          diary: diary.value,
-        }),
-      )
-      storageOK.value = true
-    } catch {
-      storageOK.value = false
-    }
+    save({
+      day: day.value,
+      memo: memo.value,
+      checked: checked.value,
+      phase: phase.value,
+      draft: draft.value,
+      conclusion: conclusion.value,
+      diary: diary.value,
+    })
   },
   { deep: true },
 )
@@ -181,6 +166,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
       </button>
     </nav>
     <div class="r11-content">
+      <p v-if="warning" class="r11-warning" role="alert">{{ warning }}</p>
       <template v-if="!confirming && stage === 0">
         <div class="r11-calendar">
           <div
@@ -247,7 +233,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
           确认已读完悟篇前六天。进入 1 月 17 日时，请在连续提问之前单独留档。
         </p>
         <p v-else class="r11-lead">
-          请确认游戏里已登记结局 19 和 20，尾声也已读完。若只登记了 19，先保存系统数据，再从 S7 重走一遍。
+          请确认游戏里已登记结局 19 和 20，尾声也已读完。若只登记了 19，请返回攻略，在「只查从哪里重试」中输入 19。
         </p>
         <div class="r11-flex r11-turn">
           <button class="r11-link" @click="conceal"><ChevronLeft :size="16" />返回攻略</button>
@@ -335,7 +321,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
               aria-label="我的推理笔记"
               placeholder="我目前的猜想是……"
             ></textarea>
-            <p class="r11-note">笔记自动保存在本机。清空文字即可删除。</p>
+            <p class="r11-note">{{ storageOK ? '笔记自动保存在本机。清空文字即可删除。' : warning }}</p>
           </template>
         </div>
         <div class="r11-box">
@@ -429,7 +415,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
           rows="7"
           placeholder="我的解释、证据，以及尚未解决的问题……"
         ></textarea>
-        <p class="r11-note">笔记自动保存在本机。读完梳理后，可以回来补上新的想法。</p>
+        <p class="r11-note">
+          {{ storageOK ? '笔记自动保存在本机。读完梳理后，可以回来补上新的想法。' : warning }}
+        </p>
         <div class="r11-turn r11-flex">
           <button class="r11-link" @click="switchStage(3)">回看 TIPS</button>
           <button v-if="phase === 'deduction'" class="r11-solid" @click="advance">标记最终推理完成</button>
@@ -447,6 +435,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
         @switch="switchStage"
       />
     </div>
+    <details v-if="canImport" class="r11-import">
+      <summary>导入旧版网页记录</summary>
+      <p>旧版网页共用一份存档，可能包含后续进度和日记。仅在确认是自己的记录时导入。原记录会保留。</p>
+      <button class="r11-link" @click="importLegacy">确认导入并重新打开</button>
+    </details>
     <footer>
       <span>{{ storageOK ? '进度和日记只保存在本机' : '无法写入本机，关闭前请另存日记、笔记和进度' }}</span>
       <button v-if="!cleared && !confirming && day !== 6" class="r11-link" @click="askToMark">标记通关</button>

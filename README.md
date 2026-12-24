@@ -4,7 +4,7 @@
 
 **初次游玩推荐直接下载发行版。** 源码、测试和提交差异中含有完整剧透。
 
-[下载 Windows 免安装版](https://github.com/a69463688a-creator/Remember11-Directors-Cut/releases/latest/download/Remember11-Directors-Cut-v1.0.0-win-x64.zip)　·　[下载离线网页](https://github.com/a69463688a-creator/Remember11-Directors-Cut/releases/latest/download/Remember11.html)　·　[全部版本](https://github.com/a69463688a-creator/Remember11-Directors-Cut/releases)
+[下载 Windows 免安装版](https://github.com/a69463688a-creator/Remember11-Directors-Cut/releases/download/v1.0.1/Remember11-Directors-Cut-v1.0.1-win-x64.zip)　·　[下载离线网页](https://github.com/a69463688a-creator/Remember11-Directors-Cut/releases/download/v1.0.1/Remember11.html)　·　[全部版本](https://github.com/a69463688a-creator/Remember11-Directors-Cut/releases)
 
 ## 第一次使用
 
@@ -18,8 +18,13 @@
 
 - 攻略不读取游戏文件，也不上传日记和推理笔记。
 - 桌面版为每个新解压的目录生成独立编号 `lib/copy.id`，内容保存在当前 Windows 用户的 `%LOCALAPPDATA%\Remember11DirectorsCut\Profiles` 下。请保留原文件夹和编号，继续使用同一份程序。目录只读时按路径区分。
-- 网页版使用当前浏览器的本地存储，独立于桌面版。清理浏览器数据或移动网页文件可能影响存档。
+- 网页版和桌面版分开保存。网页版按浏览器和文件路径区分记录。移动或改名会切换存档，清理浏览器数据可能丢失记录。请一次只用一个窗口记录。出现暂停保存的提示时，先复制新写的文字另存。
 - 想从头开始或分享给朋友，请把原始发行版 ZIP 解压到新目录。覆盖旧文件夹可能沿用旧进度。
+
+### 从 v1.0.0 升级
+
+- 继续用桌面版时，先退出旧程序，将新版解压到原位置，保留原来的 `lib/copy.id`。不要把已运行过的文件夹重新打包分享。
+- 旧版网页在部分浏览器中共用一份记录。新版不会自动载入它。如需接续，请用原浏览器打开新版网页，在翻页或输入文字前展开页面底部的「导入旧版网页记录」，确认后导入。原记录仍会保留。如果已经开始新进度，可以把新版网页复制到另一个新目录，再导入旧记录。
 
 ## 从源码构建
 

@@ -9,7 +9,8 @@ async function test() {
     executablePath: process.env.CHROME_PATH || undefined,
   })
   try {
-    const page = await browser.newPage({ viewport: { width: 360, height: 760 } })
+    const context = await browser.newContext({ viewport: { width: 360, height: 760 } })
+    const page = await context.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(String(e)))
     page.setDefaultTimeout(6000)
@@ -119,6 +120,9 @@ async function test() {
     await click('我的推理笔记')
     await guide.locator('textarea').fill('测试笔记')
     await click('只查从哪里重试')
+    await guide.getByLabel('悟篇结局编号').fill('19')
+    assert.match(await text(), /S7.*S5.*新的 S7/)
+    assert.doesNotMatch(await text(), /选第|第 1 问|全结局|TIPS/)
     await guide.getByLabel('悟篇结局编号').fill('32')
     assert.match(await text(), /这个结果和心篇存档联动/)
     assert.doesNotMatch(await text(), /选第|第 1 问/)
@@ -373,9 +377,41 @@ async function test() {
       draft: '旧版假说',
       conclusion: '旧版结论',
     }
-    const key = 'remember11:standalone:v1'
-    await page.evaluate(([k, saved]) => localStorage.setItem(k, JSON.stringify(saved)), [key, legacy])
+    const baseKey = 'remember11:standalone:v1'
+    const key = baseKey + ':' + file
+    const readRaw = (k) => page.evaluate((name) => localStorage.getItem(name), k)
+    const writeRaw = (k, raw) => page.evaluate(([name, value]) => localStorage.setItem(name, value), [k, raw])
+    await writeRaw(baseKey, JSON.stringify(legacy))
+    const original = await readRaw(key)
+    const fsCopy = require('node:fs')
+    const { fileURLToPath } = require('node:url')
+    const { join } = require('node:path')
+    fsCopy.mkdirSync('.test-artifacts', { recursive: true })
+    const dirCopy = fsCopy.mkdtempSync('.test-artifacts/独立 副本 ')
+    const other = join(dirCopy, 'Remember11.html')
+    fsCopy.copyFileSync(fileURLToPath(file), other)
+    await page.goto(pathToFileURL(other).href)
+    await checkBlind()
+    assert.equal(await button('1 月 11 日').getAttribute('aria-pressed'), 'true')
+    await click('当天日记')
+    assert.equal(await diary.inputValue(), '')
+    assert.doesNotMatch(await text(), /旧版笔记|旧版假说|旧版结论|翻阅日记/)
+    await diary.fill('另一份副本的内容')
     await page.reload()
+    await click('当天日记')
+    assert.equal(await diary.inputValue(), '另一份副本的内容')
+    assert.equal(await readRaw(key), original)
+    await page.goto(file)
+    await click('当天日记')
+    assert.equal(await diary.inputValue(), '第一天补写的记录')
+    // Simulate upgrading the old reader in place. Never load shared notes implicitly.
+    await page.evaluate((name) => localStorage.removeItem(name), key)
+    await page.reload()
+    await checkBlind()
+    await guide.getByText('导入旧版网页记录', { exact: true }).click()
+    await checkBlind()
+    await Promise.all([page.waitForEvent('load'), click('确认导入并重新打开')])
+    assert.equal(await readRaw(baseKey), JSON.stringify(legacy))
     assert.equal(await button('悟篇第4天').getAttribute('aria-pressed'), 'true')
     await click('当天日记')
     assert.equal(await diary.inputValue(), '')
@@ -386,6 +422,31 @@ async function test() {
     const { diary: notes, ...remaining } = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
     assert.deepEqual(remaining, legacy)
     assert.deepEqual(notes, { 'satoru:10': '旧进度上的新日记' })
+    const stale = await context.newPage()
+    try {
+      await stale.goto(file + '#same-copy')
+      await diary.fill('新写的记录')
+      await stale.getByRole('button', { name: '下一天' }).click({ timeout: 5000 })
+      assert.match(await stale.locator('.r11').innerText(), /已在别处更改/)
+      assert.equal(JSON.parse(await readRaw(key)).diary['satoru:10'], '新写的记录')
+      assert.equal(JSON.parse(await readRaw(key)).day, 10)
+    } finally {
+      await stale.close()
+    }
+    for (const damaged of ['{"diary":', 'null', '{"diary":{"first:0":42}}']) {
+      await writeRaw(key, damaged)
+      await page.reload()
+      await checkBlind()
+      await click('下一天')
+      await click('当天日记')
+      await diary.fill('临时笔记')
+      assert.match(await text(), /保护原记录/)
+      assert.equal(await readRaw(key), damaged)
+    }
+    await writeRaw(key, original)
+    await page.reload()
+    await click('当天日记')
+    console.log('Offline: file isolation, opt-in import, stale window and damaged records OK')
     await page.evaluate(() => {
       Storage.prototype.setItem = () => {
         throw new DOMException('Full', 'QuotaExceededError')
