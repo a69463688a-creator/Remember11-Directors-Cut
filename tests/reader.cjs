@@ -40,6 +40,22 @@ async function test() {
         /心篇|悟篇|两篇|跨篇|心·终|悟·终|S[1-7]|独立推理|结局补收|全收集/,
       )
     }
+    const checkDates = async (reached, current = reached) => {
+      const calendar = guide.locator('.r11-calendar')
+      assert.equal(await calendar.count(), reached > 1 ? 1 : 0)
+      const dates = Array.from({ length: reached > 1 ? reached : 0 }, (_, i) => String(11 + i))
+      assert.deepEqual(await calendar.locator('button').allInnerTexts(), dates)
+      assert.equal(await guide.locator('.r11-heading h3').innerText(), '1 月 ' + (10 + current) + ' 日')
+      if (reached > 1)
+        assert.equal(await button('1 月 ' + (10 + current) + ' 日').getAttribute('aria-pressed'), 'true')
+      const html = await guide.innerHTML()
+      assert.doesNotMatch(html, /共\s*[7七]\s*天|DAY\s*\d+\s*\/|还剩\s*\d+\s*天/)
+      for (let i = reached + 1; i <= 7; i++) {
+        assert.ok(!html.includes('1 月 ' + (10 + i) + ' 日'))
+        assert.ok(!html.includes('第' + i + '天'))
+      }
+      await checkWidth()
+    }
     const capture = async (name) => {
       if (process.env.R11_SHOTS)
         await page.screenshot({ path: '.test-artifacts/r11-' + name + '.png', fullPage: true })
@@ -49,13 +65,15 @@ async function test() {
     assert.equal(await page.evaluate(() => localStorage.length), 0)
     assert.doesNotMatch(await text(), /把最后的推理留给自己|四扇门|结局登记表|第 1 问|选第/)
     await checkBlind()
+    await checkDates(1)
     await capture('blind')
     await click('当天日记')
     await diary.fill('第一天的记录\n再记一件事。')
     await checkBlind()
-    await checkWidth()
+    await checkDates(1)
     await capture('journal')
     await click('下一天')
+    await checkDates(2)
     assert.equal(await diary.count(), 0)
     await click('当天日记')
     assert.equal(await diary.inputValue(), '')
@@ -75,6 +93,11 @@ async function test() {
     await diary.fill('')
     assert.equal(await guide.locator('.r11-calendar button[title="已写日记"]').count(), 1)
     await click('前一天')
+    await page.reload()
+    await checkDates(2, 1)
+    await click('1 月 12 日')
+    await checkDates(2)
+    await click('1 月 11 日')
     await click('当天日记')
     assert.equal(await diary.inputValue(), '第一天补写的记录')
     await click('当天日记')
@@ -88,6 +111,13 @@ async function test() {
     for (let n = 3; n <= 7; n++) {
       await click('下一天')
       await checkBlind()
+      await checkDates(n)
+      if (n === 3) {
+        await click('当天日记')
+        await diary.fill('第三天的私密记录')
+        await click('当天日记')
+        await capture('dates')
+      }
     }
     await click('卡住了')
     await click('下一条')
@@ -99,6 +129,7 @@ async function test() {
     await click('标记通关')
     await click('已达成 01')
     assert.match(await text(), /心篇已通关/)
+    assert.equal(await guide.locator('.r11-calendar button').count(), 14)
     await page.reload()
     assert.match(await text(), /心篇已通关/)
     assert.doesNotMatch(await text(), /独立推理|全结局|TIPS|最终推理/)
@@ -364,6 +395,14 @@ async function test() {
     await checkBlind()
     assert.match(await text(), /第一天补写的记录/)
     assert.doesNotMatch(await text(), /全结局阶段|最后条目的记录|最终阶段的日记/)
+    await checkDates(1)
+    assert.doesNotMatch(await text(), /第三天的私密记录/)
+    await click('下一天')
+    await click('下一天')
+    await click('当天日记')
+    assert.equal(await diary.inputValue(), '第三天的私密记录')
+    await click('1 月 11 日')
+    console.log('First visit: progressive dates, revisit, reload and diary concealment OK')
     console.log(
       'Offline: hidden stages, daily journal, rollback, individual positions, note, lookup, 33 endings and reload OK',
     )
@@ -392,7 +431,7 @@ async function test() {
     fsCopy.copyFileSync(fileURLToPath(file), other)
     await page.goto(pathToFileURL(other).href)
     await checkBlind()
-    assert.equal(await button('1 月 11 日').getAttribute('aria-pressed'), 'true')
+    await checkDates(1)
     await click('当天日记')
     assert.equal(await diary.inputValue(), '')
     assert.doesNotMatch(await text(), /旧版笔记|旧版假说|旧版结论|翻阅日记/)
@@ -445,6 +484,13 @@ async function test() {
     }
     await writeRaw(key, original)
     await page.reload()
+    await checkDates(3, 1)
+    await writeRaw(key, JSON.stringify({ day: 2, phase: 'first', checked: [] }))
+    await page.reload()
+    await checkDates(3)
+    await writeRaw(key, JSON.stringify({ day: 0, phase: 'first', latestFirstDay: 300 }))
+    await page.reload()
+    await checkDates(1)
     await click('当天日记')
     console.log('Offline: file isolation, opt-in import, stale window and damaged records OK')
     await page.evaluate(() => {

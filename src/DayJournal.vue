@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { BookOpen, ChevronRight } from 'lucide-vue-next'
 import { routeDiaryKey, visibleDiaryPhases, type Phase } from './progress'
 
-const props = defineProps<{ phase: Phase; stage: number; day: number; storageOk: boolean }>()
+const props = defineProps<{ phase: Phase; stage: number; day: number; dateCount: number; storageOk: boolean }>()
 const emit = defineEmits<{ open: [] }>()
 const diary = defineModel<Record<string, string>>({ required: true })
 const labels: Record<Phase, string> = {
@@ -47,7 +47,7 @@ function dateLabel(n: number) {
 const entries = computed(() =>
   accessible.flatMap(({ id }) => {
     const result = []
-    for (let n = 0; n < 14; n++) {
+    for (let n = 0; n < props.dateCount; n++) {
       const key = id + ':' + n
       if (editing.value === key || diary.value[key]?.trim())
         result.push({ key, title: dateLabel(n) + '　' + labels[id] })
@@ -85,7 +85,7 @@ function review(show: boolean) {
           <span v-if="stage === 0">{{ dateLabel(date) }}</span>
           <template v-else>
             <select v-model="date" aria-label="日记日期">
-              <option v-for="n in 14" :key="n" :value="n - 1">
+              <option v-for="n in dateCount" :key="n" :value="n - 1">
                 {{ dateLabel(n - 1) }}{{ diary[keyFor(n - 1)]?.trim() ? ' · 已记' : '' }}
               </option>
             </select>

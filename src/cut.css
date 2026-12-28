@@ -169,8 +169,12 @@ dialog.r11-modal {
 }
 .r11-calendar div {
   align-items: center;
-  grid-template-columns: auto repeat(7, 1fr);
+  grid-template-columns: auto;
   gap: 2px;
+}
+.r11-history div {
+  grid-auto-columns: minmax(0, 44px);
+  justify-content: start;
 }
 .r11-calendar b {
   font-size: 14px;

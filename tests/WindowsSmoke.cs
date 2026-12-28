@@ -20,10 +20,13 @@ internal static class WindowsSmoke
         const day = root.querySelector('.r11-calendar [aria-pressed=true]');
         if (MODE === 'resume') {
             const data = JSON.parse(saved || '{}');
-            return day && day.innerText === '12' && data.diary && data.diary['first:0'] === 'test note'
+            return day && day.innerText === '12' && root.querySelectorAll('.r11-calendar button').length === 2
+                && data.diary && data.diary['first:0'] === 'test note'
                 ? 'resume' : 'progress missing';
         }
-        if (localStorage.length || saved || !day || day.innerText !== '11' || root.querySelector('nav, textarea, a')
+        if (localStorage.length || saved || root.querySelector('.r11-calendar, nav, textarea, a')
+            || root.querySelector('.r11-heading h3').innerText !== '1 月 11 日'
+            || /1 月 1[2-7] 日/.test(root.innerHTML)
             || /心篇|悟篇|最终推理|故事梳理|TIPS|已记录/.test(text)) return 'not clean';
         if (MODE === 'write') {
             root.querySelector('.r11-diary button').click();
@@ -31,7 +34,7 @@ internal static class WindowsSmoke
                 const box = root.querySelector('.r11-diary textarea');
                 box.value = 'test note';
                 box.dispatchEvent(new Event('input', {bubbles:true}));
-                root.querySelectorAll('.r11-calendar button')[1].click();
+                root.querySelector('.r11-turn .r11-solid').click();
             },0);
         }
         return 'clean';

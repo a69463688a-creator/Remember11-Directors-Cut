@@ -18,6 +18,8 @@ const stage = ref(0)
 const reading = ref(false)
 const storyButton = ref<HTMLButtonElement>()
 const day = ref(0)
+// Looking back should keep the dates already reached, without exposing later ones.
+const latestFirstDay = ref(0)
 const step = ref(-1)
 const question = ref(0)
 const showPosition = ref(false)
@@ -41,22 +43,32 @@ diary.value = saved.diary ?? {}
 checked.value = saved.checked ?? []
 phase.value = restorePhase(saved.phase, checked.value)
 if (Number.isInteger(saved.day) && days[saved.day] && (cleared.value || saved.day < 7)) day.value = saved.day
+if (!cleared.value) {
+  const last = saved.latestFirstDay
+  latestFirstDay.value = Number.isInteger(last) && last >= day.value && last < 7 ? last : day.value
+}
+const calendarDays = computed(() => (cleared.value ? 7 : latestFirstDay.value + 1))
+function returnToStart() {
+  day.value = 0
+  latestFirstDay.value = 0
+}
 watch(
   checked,
   (marks) => {
     const available = restorePhase(phase.value, marks)
     if (available === phase.value) return
     phase.value = available
-    if (!cleared.value) day.value = 0
+    if (!cleared.value) returnToStart()
     switchStage(unlocked.value)
   },
   { deep: true },
 )
 watch(
-  [day, memo, checked, phase, draft, conclusion, diary],
+  [day, latestFirstDay, memo, checked, phase, draft, conclusion, diary],
   () => {
     save({
       day: day.value,
+      latestFirstDay: cleared.value ? undefined : latestFirstDay.value,
       memo: memo.value,
       checked: checked.value,
       phase: phase.value,
@@ -109,7 +121,11 @@ function toggleStory(open: boolean) {
   })
 }
 function changeDay(index: number) {
-  if (!cleared.value && index >= 7) return
+  if (index < 0) return
+  if (!cleared.value) {
+    if (index >= 7 || index > latestFirstDay.value + 1) return
+    latestFirstDay.value = Math.max(latestFirstDay.value, index)
+  }
   if (index === days.length) return phase.value === 'satoru' ? askToMark() : switchStage(1)
   day.value = index
   switchStage(0)
@@ -134,7 +150,7 @@ function undo() {
   phase.value = previous(phase.value)
   if (!cleared.value) {
     checked.value = checked.value.filter((id) => id !== 'end1')
-    day.value = 0
+    returnToStart()
   }
   switchStage(unlocked.value)
 }
@@ -168,7 +184,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
     <div class="r11-content">
       <p v-if="warning" class="r11-warning" role="alert">{{ warning }}</p>
       <template v-if="!confirming && stage === 0">
-        <div class="r11-calendar">
+        <div v-if="calendarDays > 1" class="r11-calendar" :class="{ 'r11-history': !cleared }">
           <div
             v-for="(name, c) in cleared ? ['心篇', '悟篇'] : ['1 月']"
             :key="name"
@@ -177,7 +193,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
           >
             <b>{{ name }}</b>
             <button
-              v-for="n in 7"
+              v-for="n in calendarDays"
               :key="n"
               :aria-label="cleared ? name + '第' + n + '天' : '1 月 ' + (10 + n) + ' 日'"
               :aria-pressed="day === c * 7 + n - 1"
@@ -203,6 +219,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', coverOnLe
         :stage="stage"
         :phase="phase"
         :day="day"
+        :date-count="cleared ? 14 : calendarDays"
         :storage-ok="storageOK"
         @open="conceal"
       />

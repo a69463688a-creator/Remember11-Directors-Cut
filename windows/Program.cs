@@ -13,8 +13,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Remember11 · 导演剪辑版攻略")]
 [assembly: AssemblyProduct("Remember11 Director's Cut Guide")]
 [assembly: AssemblyDescription("非官方离线攻略")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]
 
 internal static class GuideApp
 {
